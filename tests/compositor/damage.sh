@@ -58,7 +58,7 @@ for i in $(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.1; done
 hsetroot -solid "#$BG" >/dev/null
 LUMEN_TEST_BUFFER_AGE=1 "$PREFIX/bin/lumen-compositor" --config "$WORK/compositor.conf" >"$WORK/compositor.log" 2>&1 &
 sleep 1
-"$PREFIX/bin/lumen-wm" --config-file "$ROOT/data/rc.xml" >/dev/null 2>&1 &
+"$PREFIX/bin/lumen-wm" --config-file "${RCDIR:-$PREFIX/etc/xdg/openbox}/rc.xml" >/dev/null 2>&1 &
 sleep 1
 xterm -bg '#ddddff' -fg black -geometry 60x16+120+120 -e sleep 120 &
 XTERM=$!

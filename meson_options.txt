@@ -8,13 +8,13 @@ option('dbus', type: 'boolean', value: true, description: 'Enable support for D-
 
 option('xrescheck', type: 'boolean', value: false, description: 'Enable X resource leak checker (for debug only)')
 
-option('compton', type: 'boolean', value: true, description: 'Install backwards compat with compton')
+option('compton', type: 'boolean', value: false, description: 'Install backwards compat with compton')
 
 option('with_docs', type: 'boolean', value: false, description: 'Build documentation and man pages')
 
-option('exe_name', type: 'string', value: 'picom', description: 'Name of the installed program')
-option('install_extras', type: 'boolean', value: true, description: 'Install picom-trans, picom-inspect, the .desktop files, the XDG autostart entry and the pkg-config file')
-option('ndebug', type: 'boolean', value: false, description: 'Leave out assertions whatever the build type (when built as a subproject)')
+option('exe_name', type: 'string', value: 'lumen-compositor', description: 'Name of the installed program')
+option('install_extras', type: 'boolean', value: false, description: 'Install picom-trans, picom-inspect, the .desktop files, the XDG autostart entry and the pkg-config file')
+option('ndebug', type: 'boolean', value: true, description: 'Leave out assertions whatever the build type (when built as a subproject)')
 
 option('unittest', type: 'boolean', value: false, description: 'Enable unittests in the code')
 
