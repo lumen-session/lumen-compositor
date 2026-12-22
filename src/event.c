@@ -667,6 +667,9 @@ static inline void ev_property_notify(session_t *ps, xcb_property_notify_event_t
 		if (ev->atom == ps->atoms->a_LUMEN_CLOSING && cursor == toplevel_cursor &&
 		    ev->state != XCB_PROPERTY_DELETE) {
 			win_closing(toplevel);
+			if (toplevel->closing_ms) {
+				ev_timer_again(ps->loop, &ps->closing_timer);
+			}
 		}
 	}
 
