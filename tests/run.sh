@@ -9,4 +9,5 @@ cd "$HERE/.."
 fail=0
 t() { echo "== $*"; timeout 900 "$@" || { echo "FAILED: $*"; fail=1; }; }
 t tests/compositor/damage.sh "$PREFIX"
+t tests/compositor/minimize.sh "$PREFIX"
 exit $fail

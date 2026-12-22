@@ -399,16 +399,31 @@ static inline void ev_configure_notify(session_t *ps, xcb_configure_notify_event
 	}
 }
 
+/// Lumen: whether the client is marked as minimized.
+static bool client_is_hidden(session_t *ps, xcb_window_t client) {
+	auto prop = x_get_prop(&ps->c, client, ps->atoms->a_NET_WM_STATE, 12,
+	                       XCB_ATOM_ATOM, 32);
+	bool hidden = false;
+	for (uint32_t i = 0; i < prop.nitems; i++) {
+		hidden |= prop.atom[i] == ps->atoms->a_NET_WM_STATE_HIDDEN;
+	}
+	free_winprop(&prop);
+	return hidden;
+}
+
 /// Lumen: a client window was unmapped or destroyed. If it went while its frame is
 /// mapped, it went by itself: the frame is about to go too, and that is the window
-/// being closed. (A window manager minimizing a window takes the frame away first.)
+/// being closed, unless the window manager is minimizing it.
 static void ev_client_went_away(session_t *ps, struct wm_ref *cursor) {
 	auto toplevel = wm_ref_toplevel_of(ps->wm, cursor);
 	if (toplevel == NULL || toplevel == cursor || wm_ref_client_of(toplevel) != cursor) {
 		return;
 	}
 	auto w = wm_ref_deref(toplevel);
-	if (w != NULL && w->state == WSTATE_MAPPED && !w->client_withdrew) {
+	// A window manager animating a minimize unmaps the client while the frame
+	// still shows, having marked it hidden first
+	if (w != NULL && w->state == WSTATE_MAPPED && !w->client_withdrew &&
+	    !client_is_hidden(ps, wm_ref_win_id(cursor))) {
 		w->client_withdrew = true;
 		if (!w->closing_ms) {
 			// Unless the copy was picked when the window manager asked it to close
