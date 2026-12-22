@@ -1779,6 +1779,22 @@ static void refresh_images(session_t *ps) {
 /**
  * Unredirection timeout callback.
  */
+/// Lumen: see win_expire_closing. Nothing else may be painting by then.
+static void closing_callback(EV_P attr_unused, ev_timer *w, int revents attr_unused) {
+	session_t *ps = session_ptr(w, closing_timer);
+	bool waiting = false;
+	wm_stack_foreach(ps->wm, cursor) {
+		auto win = wm_ref_deref(cursor);
+		if (win != NULL) {
+			waiting |= win_expire_closing(ps, win);
+		}
+	}
+	if (!waiting) {
+		ev_timer_stop(ps->loop, w);
+	}
+	queue_redraw(ps);
+}
+
 static void tmout_unredir_callback(EV_P attr_unused, ev_timer *w, int revents attr_unused) {
 	session_t *ps = session_ptr(w, unredir_timer);
 	ps->tmout_unredir_hit = true;
@@ -3076,6 +3092,8 @@ static session_t *session_init(int argc, char **argv, Display *dpy,
 	ev_io_init(&ps->xiow, x_event_callback, ConnectionNumber(ps->c.dpy), EV_READ);
 	ev_io_start(ps->loop, &ps->xiow);
 	ev_init(&ps->unredir_timer, tmout_unredir_callback);
+	ev_init(&ps->closing_timer, closing_callback);
+	ps->closing_timer.repeat = 0.45;
 	ev_init(&ps->draw_timer, draw_callback);
 	ev_init(&ps->render_done_timer, render_done_poll_callback);
 
@@ -3350,6 +3368,7 @@ static void session_destroy(session_t *ps) {
 
 	// Stop libev event handlers
 	ev_timer_stop(ps->loop, &ps->unredir_timer);
+	ev_timer_stop(ps->loop, &ps->closing_timer);
 	ev_timer_stop(ps->loop, &ps->draw_timer);
 	ev_timer_stop(ps->loop, &ps->render_done_timer);
 	ev_prepare_stop(ps->loop, &ps->event_check);

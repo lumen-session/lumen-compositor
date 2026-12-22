@@ -323,14 +323,26 @@ bool win_drawn_from_dust_copy(const struct win *w) {
 	return (w->client_withdrew || w->closing_ms) && w->dust_frozen;
 }
 
-void win_update_dust_snapshot(struct session *ps, struct win *w) {
-	if (w->closing_ms && !w->client_withdrew &&
-	    dust_now_ms() - w->closing_ms > CLOSING_WAIT_MS) {
-		// It did not close after all
-		w->closing_ms = 0;
-		w->dust_frozen = NULL;
-		w->dust_snapshot_dirty = true;
+bool win_expire_closing(struct session *ps, struct win *w) {
+	if (!w->closing_ms || w->client_withdrew || w->state != WSTATE_MAPPED) {
+		return false;
 	}
+	if (dust_now_ms() - w->closing_ms <= CLOSING_WAIT_MS) {
+		return true;
+	}
+	// It did not close after all: what changed meanwhile was never painted
+	w->closing_ms = 0;
+	w->dust_frozen = NULL;
+	w->dust_snapshot_dirty = true;
+	// All of it: the renderer goes by the window's damage, the legacy
+	// backends by the screen's
+	pixman_region32_union_rect(&w->damaged, &w->damaged, 0, 0,
+	                           (unsigned)w->widthb, (unsigned)w->heightb);
+	add_damage_from_win(ps, w);
+	return false;
+}
+
+void win_update_dust_snapshot(struct session *ps, struct win *w) {
 	if (w->closing_ms) {
 		return;
 	}

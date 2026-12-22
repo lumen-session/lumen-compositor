@@ -138,6 +138,8 @@ typedef struct session {
 	ev_io xiow;
 	/// Timeout for delayed unredirection.
 	ev_timer unredir_timer;
+	/// Lumen: runs while a window asked to close is drawn from its copy
+	ev_timer closing_timer;
 	/// Use an ev_timer callback for drawing
 	ev_timer draw_timer;
 	/// Polls, shortly after a vblank, for the last frame to finish, so that a frame

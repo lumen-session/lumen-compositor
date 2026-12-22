@@ -511,6 +511,9 @@ void win_update_dust_snapshot(struct session *ps, struct win *w);
 void win_freeze_dust_snapshot(struct win *w);
 /// The window manager is about to ask its client to close (Lumen).
 void win_closing(struct win *w);
+/// Lumen: draw live again a window that was asked to close and stayed. Says true
+/// while there is still one to wait for.
+bool win_expire_closing(struct session *ps, struct win *w);
 /// Whether it is drawn from the dust copy instead of its own contents (Lumen).
 bool win_drawn_from_dust_copy(const struct win *w);
 /// A new window opens: quickly fade out the dust of windows closed where it is.
