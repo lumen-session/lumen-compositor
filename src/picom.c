@@ -2025,7 +2025,8 @@ static void cloth_step(struct win_wobble *wb, double ox, double oy, ivec2 size,
 }
 
 /// What to draw for the cloth: how far each node moves on screen, with perspective,
-/// and how it is lit: from the top left, with silk's sheen.
+/// and how it is lit: from the top left, with silk's sheen. `show` is how much of the
+/// bending to draw: 0 is flat, 1 the cloth as simulated, more exaggerates it.
 static void cloth_shape(struct win_wobble *wb, ivec2 pos, ivec2 size, double show) {
 	static const double L[3] = {-0.37, -0.55, 0.75};        // light, normalised below
 	double ll = sqrt(L[0] * L[0] + L[1] * L[1] + L[2] * L[2]);
@@ -2069,7 +2070,15 @@ static void cloth_shape(struct win_wobble *wb, ivec2 pos, ivec2 size, double sho
 			light = 1 + 1.1 * (diffuse - lz) + 0.3 * (sheen - flat_sheen);
 		}
 		light = light < 0.65 ? 0.65 : light > 1.25 ? 1.25 : light;
-		wb->shade[i] = (float)(1 + (light - 1) * show);
+		wb->shade[i] = (float)(1 + (light - 1) * min2(show, 1.0));
+	}
+	if (show > 1) {
+		// Exaggerated, the rows still hang one below the other
+		double sh = (double)size.height / (WIN_CLOTH_ROWS - 1);
+		for (int i = WIN_CLOTH_COLS; i < WIN_CLOTH_NODES; i++) {
+			double highest = wb->shape[i - WIN_CLOTH_COLS].y - (1 - CLOTH_HANG) * sh;
+			wb->shape[i].y = max2(wb->shape[i].y, highest);
+		}
 	}
 	for (int pass = 0; pass < CLOTH_SMOOTH_PASSES; pass++) {
 		vec2 shape[WIN_CLOTH_NODES];
@@ -2199,7 +2208,7 @@ static bool curtain_update(session_t *ps, struct win_wobble *wb, ivec2 pos, ivec
 	let_go = let_go < 0 ? 0 : let_go > 1 ? 1 : let_go;
 	double restore = CLOTH_RESTORE + let_go * (CLOTH_RESTORE_LET_GO - CLOTH_RESTORE);
 	double drag = CLOTH_DRAG + let_go * (CLOTH_DRAG_LET_GO - CLOTH_DRAG);
-	double flutter = CLOTH_FLUTTER * ps->o.wobbly_strength * wb->speed;
+	double flutter = CLOTH_FLUTTER * wb->speed;
 
 	// At least one step, so the rod is where the window is; what that takes
 	// beyond its share comes off the next frames.
@@ -2223,7 +2232,9 @@ static bool curtain_update(session_t *ps, struct win_wobble *wb, ivec2 pos, ivec
 		return true;        // flat: stop, the cloth starts afresh next time
 	}
 	double f = wb->fade;
-	cloth_shape(wb, pos, size, f * f * (3 - 2 * f));
+	// The strength scales what is drawn, not the forces: the constraints hold the
+	// cloth to much the same shape whatever pulls at it.
+	cloth_shape(wb, pos, size, f * f * (3 - 2 * f) * ps->o.wobbly_strength);
 	return false;
 }
 

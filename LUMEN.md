@@ -36,7 +36,8 @@ installed with Lumen as `lumen-compositor`. It reads picom's configuration
   gliding after where the window manager puts it, so one dragged by the mouse
   moves evenly every frame.
 - **`wobbly-windows`**, **`wobbly-style`** (`"curtain"` or `"sheet"`),
-  **`wobbly-strength`** (0 to 3): dragged windows bend. "curtain" is a cloth
+  **`wobbly-strength`** (0 to 3; how much of the bending is drawn: 0 none, 1 as
+  simulated, more exaggerates it): dragged windows bend. "curtain" is a cloth
   simulation (Verlet particles held by distance constraints, after
   https://github.com/Ashutos1997/Cloth-Sim) hanging from the title bar, lit per
   vertex; once let go it glides back flat in a second. "sheet" is a net of
