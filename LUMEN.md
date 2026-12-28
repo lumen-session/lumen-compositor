@@ -19,6 +19,9 @@ installed with Lumen as `lumen-compositor`. It reads picom's configuration
   tells minimizing from closing; and a window already playing its "hide" or
   "close" animation plays no second "close" when it is destroyed
   (`src/wm/win.c`).
+- **Glass windows.** A frame marked `_LUMEN_GLASS` whose client keeps
+  transparent margins for its own shadow (`_GTK_FRAME_EXTENTS`) is not blurred in
+  them (`src/renderer/command_builder.c`). Test: `tests/compositor/glass.sh`.
 - **`dust`**, an animation output (0 to 1): the window breaks into some 25000
   specks that blow up and to the right, swept from its left edge
   (`src/backend/gl/gl_common.c`, `src/renderer/layout.c`). The client takes the

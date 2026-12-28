@@ -471,6 +471,34 @@ bool win_update_opacity_prop(struct x_connection *c, struct atom *atoms, struct 
 	return old_has_opacity_prop;
 }
 
+/// Lumen: reread _LUMEN_GLASS of the frame and _GTK_FRAME_EXTENTS of the client, which
+/// say where not to blur. Returns true if either changed.
+static bool win_update_glass(struct x_connection *c, struct atom *atoms, struct win *w) {
+	auto prop = x_get_prop(c, win_id(w), atoms->a_LUMEN_GLASS, 1, XCB_ATOM_CARDINAL, 32);
+	const bool glass = prop.nitems == 1 && prop.c32[0] != 0;
+	free_winprop(&prop);
+
+	int e[4] = {0};        // left, right, top, bottom
+	prop = x_get_prop(c, win_client_id(w, /*fallback_to_self=*/true),
+	                  atoms->a_GTK_FRAME_EXTENTS, 4, XCB_ATOM_CARDINAL, 32);
+	if (prop.nitems == 4) {
+		for (int i = 0; i < 4; i++) {
+			// No window is larger than this
+			e[i] = prop.c32[i] > UINT16_MAX ? UINT16_MAX : (int)prop.c32[i];
+		}
+	}
+	free_winprop(&prop);
+
+	const margin_t gtk = {.left = e[0], .right = e[1], .top = e[2], .bottom = e[3]};
+	const bool changed = glass != w->glass || gtk.left != w->gtk_extents.left ||
+	                     gtk.right != w->gtk_extents.right ||
+	                     gtk.top != w->gtk_extents.top ||
+	                     gtk.bottom != w->gtk_extents.bottom;
+	w->glass = glass;
+	w->gtk_extents = gtk;
+	return changed;
+}
+
 // TODO(yshui) make WIN_FLAGS_FACTOR_CHANGED more fine-grained, or find a better
 // alternative
 //             way to do all this.
@@ -495,6 +523,15 @@ static void win_update_properties(session_t *ps, struct win *w) {
 	if (win_fetch_and_unset_property_stale(w, ps->atoms->a_NET_FRAME_EXTENTS)) {
 		auto client_win = win_client_id(w, /*fallback_to_self=*/false);
 		win_update_frame_extents(&ps->c, ps->atoms, w, client_win, ps->o.frame_opacity);
+		add_damage_from_win(ps, w);
+	}
+
+	// Lumen: both flags must be cleared, so no short circuit
+	const bool glass_stale =
+	    win_fetch_and_unset_property_stale(w, ps->atoms->a_LUMEN_GLASS);
+	if ((win_fetch_and_unset_property_stale(w, ps->atoms->a_GTK_FRAME_EXTENTS) ||
+	     glass_stale) &&
+	    win_update_glass(&ps->c, ps->atoms, w)) {
 		add_damage_from_win(ps, w);
 	}
 
@@ -1399,6 +1436,9 @@ void win_on_client_update(session_t *ps, struct win *w) {
 	// Get frame widths. The window is in damaged area already.
 	win_update_frame_extents(&ps->c, ps->atoms, w, client_win_id, ps->o.frame_opacity);
 
+	// Lumen: the margins are the new client's
+	win_update_glass(&ps->c, ps->atoms, w);
+
 	// Get window group
 	if (ps->o.track_leader) {
 		auto new_leader = win_get_leader_property(&ps->c, ps->atoms, client_win_id,
@@ -1581,7 +1621,8 @@ struct win *win_maybe_allocate(session_t *ps, struct wm_ref *cursor,
 	    ps->atoms->a_NET_WM_NAME,        ps->atoms->aWM_CLASS,
 	    ps->atoms->aWM_WINDOW_ROLE,      ps->atoms->a_COMPTON_SHADOW,
 	    ps->atoms->aWM_CLIENT_LEADER,    ps->atoms->aWM_TRANSIENT_FOR,
-	    ps->atoms->a_NET_WM_STATE,
+	    ps->atoms->a_NET_WM_STATE,       ps->atoms->a_LUMEN_GLASS,
+	    ps->atoms->a_GTK_FRAME_EXTENTS,
 	};
 	win_set_properties_stale(new, init_stale_props, ARR_SIZE(init_stale_props));
 	c2_window_state_init(ps->c2_state, &new->c2_state);

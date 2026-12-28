@@ -11,4 +11,5 @@ t() { echo "== $*"; timeout 900 "$@" || { echo "FAILED: $*"; fail=1; }; }
 t tests/compositor/damage.sh "$PREFIX"
 t tests/compositor/minimize.sh "$PREFIX"
 t tests/compositor/cancel.sh "$PREFIX"
+t tests/compositor/glass.sh "$PREFIX"
 exit $fail
