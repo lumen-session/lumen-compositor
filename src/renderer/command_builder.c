@@ -223,6 +223,30 @@ command_for_shadow(struct layer *layer, struct backend_command *cmd,
 	return 1;
 }
 
+/// Lumen: take out of `mask`, in window local coordinates, the transparent margins the
+/// client of a glass window keeps for its own shadow. What a window manager drew
+/// around the client stays.
+static void remove_shadow_margins(const struct win *w, region_t *mask) {
+	const margin_t frame = win_calc_frame_extents(w), gtk = w->gtk_extents;
+	const int x = frame.left, y = frame.top;
+	const int width = w->widthb - frame.left - frame.right;
+	const int height = w->heightb - frame.top - frame.bottom;
+	if (width <= 0 || height <= 0) {
+		return;
+	}
+	const int inner_width = max2(width - gtk.left - gtk.right, 0);
+	const int inner_height = max2(height - gtk.top - gtk.bottom, 0);
+
+	region_t margins, inner;
+	pixman_region32_init_rect(&margins, x, y, (unsigned)width, (unsigned)height);
+	pixman_region32_init_rect(&inner, x + gtk.left, y + gtk.top, (unsigned)inner_width,
+	                          (unsigned)inner_height);
+	pixman_region32_subtract(&margins, &margins, &inner);
+	pixman_region32_subtract(mask, mask, &margins);
+	pixman_region32_fini(&inner);
+	pixman_region32_fini(&margins);
+}
+
 static inline unsigned
 command_for_blur(struct layer *layer, struct backend_command *cmd,
                  const region_t *frame_region, bool force_blend, bool blur_frame) {
@@ -239,6 +263,14 @@ command_for_blur(struct layer *layer, struct backend_command *cmd,
 		pixman_region32_copy(&cmd->target_mask, frame_region);
 	} else {
 		return 0;
+	}
+	if (w->glass) {
+		// `frame_region` is on the screen already, the margins are window local
+		pixman_region32_translate(&cmd->target_mask, -layer->window.origin.x,
+		                          -layer->window.origin.y);
+		remove_shadow_margins(w, &cmd->target_mask);
+		pixman_region32_translate(&cmd->target_mask, layer->window.origin.x,
+		                          layer->window.origin.y);
 	}
 	region_scale(&cmd->target_mask, layer->window.origin, layer->scale);
 

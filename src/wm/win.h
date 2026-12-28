@@ -271,6 +271,11 @@ struct win {
 	double frame_opacity;
 	/// Frame extents. Acquired from _NET_FRAME_EXTENTS.
 	margin_t frame_extents;
+	/// Lumen: whether the frame is marked _LUMEN_GLASS.
+	bool glass;
+	/// Lumen: the margins of the client that hold its own shadow, from its
+	/// _GTK_FRAME_EXTENTS.
+	margin_t gtk_extents;
 
 	// Shadow-related members
 	/// Window specific shadow factor. The final shadow opacity is a combination of
